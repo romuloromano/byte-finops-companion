@@ -226,6 +226,7 @@ class DesktopPetWindow(QWidget):
             "work_mins": 0,
             "context": "uso_geral",
             "daily_cost_usd": 0.0,
+            "language": "pt",
             "daily_budget_usd": 5.0,
             "spike_threshold_usd": 0.25,
             "warning_percent": 80,
@@ -397,7 +398,7 @@ class DesktopPetWindow(QWidget):
     def submit_chat(self):
         text = self.chat_input.text().strip()
         if text:
-            self.speech_label.setText("Pensando...")
+            self.speech_label.setText("Thinking..." if self.stats.get("language", "pt") == "en" else "Pensando...")
             self.speech_label.show()
             self.worker.send_event({"action": "user_chat", "text": text})
         self.chat_input.clear()
@@ -657,30 +658,40 @@ class DesktopPetWindow(QWidget):
             self.worker.send_event(payload)
 
     def contextMenuEvent(self, event):
+        is_en = self.stats.get("language", "pt") == "en"
         menu = QMenu(self)
-        act_chat = menu.addAction("Conversar com Byte")
-        act_feed = menu.addAction("Dar Petisco (+Energia)")
-        act_summary = menu.addAction("Pedir Resumo do Sistema")
+        act_chat = menu.addAction("Chat with Byte" if is_en else "Conversar com Byte")
+        act_feed = menu.addAction("Give Treat (+Energy)" if is_en else "Dar Petisco (+Energia)")
+        act_summary = menu.addAction("System & FinOps Summary" if is_en else "Pedir Resumo do Sistema")
         menu.addSeparator()
-        act_llm_cfg = menu.addAction("Configurar Cérebro (IA)...")
-        act_finops_cfg = menu.addAction("Configurar FinOps...")
-        act_finops_rst = menu.addAction("Zerar Gastos de Hoje ($0.00)")
+        act_llm_cfg = menu.addAction("Configure AI Brain..." if is_en else "Configurar C\u00e9rebro (IA)...")
+        act_finops_cfg = menu.addAction("Configure FinOps..." if is_en else "Configurar FinOps...")
+        act_finops_rst = menu.addAction("Reset Today's Spend ($0.00)" if is_en else "Zerar Gastos de Hoje ($0.00)")
         menu.addSeparator()
-        phys_label = "Física de Quique: Gravidade" if self.gravity_mode else "Física de Quique: Espacial (DVD)"
+        lang_label = "Language: English [EN] (Switch to PT)" if is_en else "Idioma: Portugu\u00eas [PT] (Mudar p/ EN)"
+        act_lang = menu.addAction(lang_label)
+        if is_en:
+            phys_label = "Bounce Physics: Gravity" if self.gravity_mode else "Bounce Physics: Space (DVD)"
+            sound_label = "Sound: On" if self.sound_enabled else "Sound: Muted"
+            act_close_label = "Close Byte"
+        else:
+            phys_label = "F\u00edsica de Quique: Gravidade" if self.gravity_mode else "F\u00edsica de Quique: Espacial (DVD)"
+            sound_label = "Som: Ativado" if self.sound_enabled else "Som: Mudo"
+            act_close_label = "Fechar Byte"
         act_phys = menu.addAction(phys_label)
-        sound_label = "Som: Ativado 🔊" if self.sound_enabled else "Som: Mudo 🔇"
         act_sound = menu.addAction(sound_label)
         menu.addSeparator()
-        act_close = menu.addAction("Fechar Byte")
+        act_close = menu.addAction(act_close_label)
 
         chosen = menu.exec(event.globalPos())
         if chosen == act_chat:
+            self.chat_input.setPlaceholderText("Talk to Byte..." if is_en else "Fale com o Byte...")
             self.chat_input.show()
             self.chat_input.setFocus()
         elif chosen == act_feed:
             self.worker.send_event({"action": "feed_pet"})
         elif chosen == act_summary:
-            self.speech_label.setText("Analisando sistema...")
+            self.speech_label.setText("Analyzing system..." if is_en else "Analisando sistema...")
             self.speech_label.show()
             self.worker.send_event({"action": "ask_summary"})
         elif chosen == act_llm_cfg:
@@ -689,6 +700,10 @@ class DesktopPetWindow(QWidget):
             self.open_finops_dialog()
         elif chosen == act_finops_rst:
             self.worker.send_event({"action": "reset_finops"})
+        elif chosen == act_lang:
+            new_lang = "pt" if is_en else "en"
+            self.stats["language"] = new_lang
+            self.worker.send_event({"action": "set_language", "language": new_lang})
         elif chosen == act_phys:
             self.gravity_mode = not self.gravity_mode
             if not self.gravity_mode:

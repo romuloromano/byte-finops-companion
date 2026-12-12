@@ -128,18 +128,36 @@ class PetBrain:
                 sound_cue="none",
             )
 
-        json_instruction = (
-            sys_prompt
-            + '\nResponda APENAS um JSON válido com chaves: "emotion" (idle, happy, curious, alert, focused, tired), '
-              '"speech" (frase curta em pt-BR até 110 chars) e "sound_cue" ("none" ou "chirp").'
+        is_en = (
+            self.personality is not None
+            and self.personality.state.get("language", "pt") == "en"
         )
-        user_msg = (
-            f"Telemetria atual: CPU {env_data.get('cpu_percent', 0)}%, "
-            f"RAM {env_data.get('ram_percent', 0)}%, "
-            f"Contexto: {env_data.get('activity_context', 'uso_geral')}, "
-            f"Minutos trabalhados hoje: {env_data.get('daily_work_minutes', 0)}. "
-            "Faça um comentário breve e útil."
-        )
+        if is_en:
+            json_instruction = (
+                sys_prompt
+                + '\nRespond ONLY with valid JSON containing keys: "emotion" (idle, happy, curious, alert, focused, tired), '
+                  '"speech" (short phrase in English up to 110 chars) and "sound_cue" ("none" or "chirp").'
+            )
+            user_msg = (
+                f"Current telemetry: CPU {env_data.get('cpu_percent', 0)}%, "
+                f"RAM {env_data.get('ram_percent', 0)}%, "
+                f"Context: {env_data.get('activity_context', 'general_use')}, "
+                f"Minutes worked today: {env_data.get('daily_work_minutes', 0)}. "
+                "Make a brief, helpful comment in English."
+            )
+        else:
+            json_instruction = (
+                sys_prompt
+                + '\nResponda APENAS um JSON v\u00e1lido com chaves: "emotion" (idle, happy, curious, alert, focused, tired), '
+                  '"speech" (frase curta em pt-BR at\u00e9 110 chars) e "sound_cue" ("none" ou "chirp").'
+            )
+            user_msg = (
+                f"Telemetria atual: CPU {env_data.get('cpu_percent', 0)}%, "
+                f"RAM {env_data.get('ram_percent', 0)}%, "
+                f"Contexto: {env_data.get('activity_context', 'uso_geral')}, "
+                f"Minutos trabalhados hoje: {env_data.get('daily_work_minutes', 0)}. "
+                "Fa\u00e7a um coment\u00e1rio breve e \u00fatil em portugu\u00eas."
+            )
         try:
             raw_text = self._generate_with_fallback(json_instruction, user_msg)
             return self._parse_response(raw_text, default_emotion="focused")
@@ -153,18 +171,29 @@ class PetBrain:
             )
 
     def reply_to_user(self, sys_prompt: str, user_text: str, env_data: dict) -> PetDisplayPayload:
-        prompt = (
-            sys_prompt
-            + "\nResponda diretamente ao dono em português, de forma amigável e objetiva (máximo 115 caracteres)."
+        is_en = (
+            self.personality is not None
+            and self.personality.state.get("language", "pt") == "en"
         )
+        if is_en:
+            prompt = (
+                sys_prompt
+                + "\nReply directly to the user in English, friendly and concise (max 115 chars)."
+            )
+        else:
+            prompt = (
+                sys_prompt
+                + "\nResponda diretamente ao usu\u00e1rio em portugu\u00eas, de forma amig\u00e1vel e objetiva (m\u00e1ximo 115 caracteres)."
+            )
         try:
             raw_text = self._generate_with_fallback(prompt, user_text)
             return self._parse_response(raw_text, default_emotion="happy")
         except Exception as e:
+            err_prefix = "LLM provider error" if is_en else "Erro no provedor LLM"
             return PetDisplayPayload(
                 timestamp=datetime.now().isoformat(),
                 emotion="alert",
                 animation_id="alert",
-                speech=f"Erro no provedor LLM: {str(e)[:75]}",
+                speech=f"{err_prefix}: {str(e)[:75]}",
                 sound_cue="alert_soft",
             )

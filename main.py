@@ -62,6 +62,7 @@ def enrich_stats(payload: PetDisplayPayload, env_data: dict) -> PetDisplayPayloa
     payload.stats["tokens_today"] = personality.state.get("tokens_today", 0)
     payload.stats["llm_provider"] = personality.state.get("llm_provider", "ollama")
     payload.stats["llm_model"] = personality.state.get("llm_model", "llama3:latest")
+    payload.stats["language"] = personality.state.get("language", "pt")
     return payload
 
 
@@ -84,10 +85,14 @@ async def pet_lifecycle_loop():
             )
 
             if should_speak:
-                ctx = env_data.get("activity_context", "uso_geral")
-                sys_prompt = personality.get_system_prompt(
-                    long_term_memories=f"Contexto atual de uso: {ctx}. O usuário acompanha custos de IA (FinOps) e ergonomia."
+                is_en = personality.state.get("language", "pt") == "en"
+                ctx = env_data.get("activity_context", "general_use" if is_en else "uso_geral")
+                mem_ctx = (
+                    f"Current usage context: {ctx}. The user tracks AI costs (FinOps) and ergonomics."
+                    if is_en
+                    else f"Contexto atual de uso: {ctx}. O usu\u00e1rio acompanha custos de IA (FinOps) e ergonomia."
                 )
+                sys_prompt = personality.get_system_prompt(long_term_memories=mem_ctx)
                 payload: PetDisplayPayload = await asyncio.to_thread(
                     brain.think, sys_prompt, env_data
                 )
@@ -295,11 +300,17 @@ async def websocket_endpoint(websocket: WebSocket):
                     spike_threshold_usd=event.get("spike_threshold_usd"),
                     warning_percent=event.get("warning_percent"),
                 )
+                is_en = personality.state.get("language", "pt") == "en"
+                msg = (
+                    f"FinOps saved: cap ${updated['daily_budget_usd']:.2f} | spike ${updated['spike_threshold_usd']:.2f} ({updated['warning_percent']}%)."
+                    if is_en
+                    else f"FinOps salvo: teto ${updated['daily_budget_usd']:.2f} | pico ${updated['spike_threshold_usd']:.2f} ({updated['warning_percent']}%)."
+                )
                 reaction = PetDisplayPayload(
                     timestamp=datetime.now().isoformat(),
                     emotion="happy",
                     animation_id="wave",
-                    speech=f"FinOps salvo: teto ${updated['daily_budget_usd']:.2f} | pico ${updated['spike_threshold_usd']:.2f} ({updated['warning_percent']}%).",
+                    speech=msg,
                     sound_cue="chirp"
                 )
                 await manager.broadcast(enrich_stats(reaction, env_data).model_dump_json())
@@ -311,38 +322,69 @@ async def websocket_endpoint(websocket: WebSocket):
                     llm_base_url=event.get("llm_base_url"),
                     llm_api_key=event.get("llm_api_key"),
                 )
+                is_en = personality.state.get("language", "pt") == "en"
+                prefix = "Brain" if is_en else "C\u00e9rebro"
                 reaction = PetDisplayPayload(
                     timestamp=datetime.now().isoformat(),
                     emotion="happy",
                     animation_id="wave",
-                    speech=f"Cérebro: {updated['llm_provider']} / {updated['llm_model']}",
+                    speech=f"{prefix}: {updated['llm_provider']} / {updated['llm_model']}",
+                    sound_cue="chirp"
+                )
+                await manager.broadcast(enrich_stats(reaction, env_data).model_dump_json())
+
+            elif action == "set_language":
+                lang = personality.set_language(event.get("language", "pt"))
+                reaction = PetDisplayPayload(
+                    timestamp=datetime.now().isoformat(),
+                    emotion="happy",
+                    animation_id="wave",
+                    speech="Language switched to English!" if lang == "en" else "Idioma alterado para Portugu\u00eas!",
                     sound_cue="chirp"
                 )
                 await manager.broadcast(enrich_stats(reaction, env_data).model_dump_json())
 
             elif action == "reset_finops":
                 personality.reset_finops_today()
+                is_en = personality.state.get("language", "pt") == "en"
                 reaction = PetDisplayPayload(
                     timestamp=datetime.now().isoformat(),
                     emotion="happy",
                     animation_id="wave",
-                    speech="Contadores FinOps zerados para hoje ($0.00)!",
+                    speech="FinOps counters reset for today ($0.00)!" if is_en else "Contadores FinOps zerados para hoje ($0.00)!",
                     sound_cue="chirp"
                 )
                 await manager.broadcast(enrich_stats(reaction, env_data).model_dump_json())
 
             elif action == "ask_summary":
                 ctx = env_data.get("activity_context", "uso_geral")
-                sys_prompt = personality.get_system_prompt(
-                    f"Contexto atual: {ctx}. O usuário pediu um resumo rápido do status atual de FinOps e sistema."
+                is_en = personality.state.get("language", "pt") == "en"
+                prompt_ctx = (
+                    f"Current context: {ctx}. User requested a quick FinOps and system status summary."
+                    if is_en
+                    else f"Contexto atual: {ctx}. O usu\u00e1rio pediu um resumo r\u00e1pido do status atual de FinOps e sistema."
                 )
+                sys_prompt = personality.get_system_prompt(prompt_ctx)
+                query_text = (
+                    "Give a quick FinOps and system status summary."
+                    if is_en
+                    else "Fa\u00e7a um resumo r\u00e1pido do status atual."
+                )
+                reply = await asyncio.to_thread(brain.reply_to_user, sys_prompt, query_text, env_data)
                 await manager.broadcast(enrich_stats(reply, env_data).model_dump_json())
 
             elif action == "user_chat":
                 user_text = event.get("text", "").strip()
                 if user_text:
                     personality.register_interaction("user_chat")
-                    sys_prompt = personality.get_system_prompt("O dono está conversando diretamente com você.")
+                    ctx = env_data.get("activity_context", "uso_geral")
+                    is_en = personality.state.get("language", "pt") == "en"
+                    prompt_ctx = (
+                        f"Current context: {ctx}. The user is chatting directly with you."
+                        if is_en
+                        else f"Contexto atual: {ctx}. O usu\u00e1rio est\u00e1 conversando diretamente com voc\u00ea."
+                    )
+                    sys_prompt = personality.get_system_prompt(prompt_ctx)
                     reply = await asyncio.to_thread(brain.reply_to_user, sys_prompt, user_text, env_data)
                     await manager.broadcast(enrich_stats(reply, env_data).model_dump_json())
 

@@ -34,6 +34,7 @@ class PersonalityEngine:
             # Campos e Configurações FinOps
             "finops_date": today_str,
             "daily_cost_usd": 0.0,
+            "language": "pt",
             "daily_budget_usd": 5.0,
             "spike_threshold_usd": 0.25,
             "warning_percent": 80,
@@ -120,23 +121,36 @@ class PersonalityEngine:
         sound_cue = "none"
         emotion = "focused"
 
+        is_en = self.state.get("language", "pt") == "en"
         if ratio >= 1.0 and not self.state.get("alert_100_sent", False):
             self.state["alert_100_sent"] = True
             alert_level = "critical"
             emotion = "alert"
             sound_cue = "alert_urgent"
-            speech = f"ALERTA FINOPS! Orçamento diário estourado: ${spent:.2f} / ${budget:.2f} ({provider}/{model})."
+            speech = (
+                f"FINOPS ALERT! Daily budget exceeded: ${spent:.2f} / ${budget:.2f} ({provider}/{model})."
+                if is_en
+                else f"ALERTA FINOPS! Or\u00e7amento di\u00e1rio estourado: ${spent:.2f} / ${budget:.2f} ({provider}/{model})."
+            )
         elif ratio >= warn_ratio and not self.state.get("alert_80_sent", False):
             self.state["alert_80_sent"] = True
             alert_level = "warning"
             emotion = "curious"
             sound_cue = "alert_soft"
-            speech = f"Atenção: você já consumiu {ratio*100:.0f}% do teto diário (${spent:.2f}/${budget:.2f})."
+            speech = (
+                f"Warning: {ratio*100:.0f}% of daily budget used (${spent:.2f}/${budget:.2f})."
+                if is_en
+                else f"Aten\u00e7\u00e3o: voc\u00ea j\u00e1 consumiu {ratio*100:.0f}% do teto di\u00e1rio (${spent:.2f}/${budget:.2f})."
+            )
         elif effective_cost >= spike_limit:
             alert_level = "spike"
             emotion = "alert"
             sound_cue = "alert_soft"
-            speech = f"Pico de gasto! +${effective_cost:.2f} ({total_req_tokens:,} tok) em {model}."
+            speech = (
+                f"Spend spike! +${effective_cost:.2f} ({total_req_tokens:,} tok) on {model}."
+                if is_en
+                else f"Pico de gasto! +${effective_cost:.2f} ({total_req_tokens:,} tok) em {model}."
+            )
 
         self.save()
         return {
@@ -150,6 +164,13 @@ class PersonalityEngine:
             "tokens_today": self.state["tokens_today"],
             "budget_ratio": round(ratio, 3),
         }
+
+    def set_language(self, lang: str) -> str:
+        self.reload_from_disk()
+        normalized = "en" if str(lang).strip().lower().startswith("en") else "pt"
+        self.state["language"] = normalized
+        self.save()
+        return normalized
 
     def update_finops_config(
         self,
@@ -215,6 +236,7 @@ class PersonalityEngine:
 
     def register_interaction(self, interaction_type: str) -> tuple[bool, str]:
         self.reload_from_disk()
+        is_en = self.state.get("language", "pt") == "en"
         now_iso = datetime.now().isoformat()
         self.state["interaction_count"] += 1
         self.state["last_interaction"] = now_iso
@@ -222,10 +244,18 @@ class PersonalityEngine:
         if interaction_type == "pet_click":
             if int(self.state["affinity"]) >= 100:
                 self.save()
-                return False, "Afinidade já está no máximo (♥100%)!"
+                return False, (
+                    "Affinity is already maxed out (\u2665100%)!"
+                    if is_en
+                    else "Afinidade j\u00e1 est\u00e1 no m\u00e1ximo (\u2665100%)!"
+                )
             if self._seconds_since(self.state.get("last_click_time")) < 60:
                 self.save()
-                return False, f"Hehe! Já ganhei carinho agora pouco (♥{self.state['affinity']}%)."
+                return False, (
+                    f"Hehe! You just petted me a moment ago (\u2665{self.state['affinity']}%)."
+                    if is_en
+                    else f"Hehe! J\u00e1 ganhei carinho agora pouco (\u2665{self.state['affinity']}%)."
+                )
             self.state["last_click_time"] = now_iso
             self.state["affinity"] = min(100, int(self.state["affinity"]) + 1)
 
@@ -233,7 +263,11 @@ class PersonalityEngine:
             if self._seconds_since(self.state.get("last_feed_time")) < 300:
                 self.state["energy"] = min(100, int(self.state["energy"]) + 5)
                 self.save()
-                return False, f"Ainda estou satisfeito do último petisco! (♥{self.state['affinity']}%)"
+                return False, (
+                    f"I'm still full from the last treat! (\u2665{self.state['affinity']}%)"
+                    if is_en
+                    else f"Ainda estou satisfeito do \u00faltimo petisco! (\u2665{self.state['affinity']}%)"
+                )
             self.state["last_feed_time"] = now_iso
             self.state["affinity"] = min(100, int(self.state["affinity"]) + 5)
             self.state["energy"] = min(100, int(self.state["energy"]) + 15)
@@ -247,7 +281,12 @@ class PersonalityEngine:
 
         self._evolve_traits()
         self.save()
-        return True, f"Afinidade subiu para {self.state['affinity']}%!"
+        msg = (
+            f"Affinity increased to {self.state['affinity']}%!"
+            if is_en
+            else f"Afinidade subiu para {self.state['affinity']}%!"
+        )
+        return True, msg
 
     def apply_time_decay(self, is_user_active: bool) -> dict:
         self.reload_from_disk()
@@ -295,15 +334,24 @@ class PersonalityEngine:
         self.state["dominant_traits"] = list(traits)
 
     def get_system_prompt(self, long_term_memories: str = "") -> str:
+        is_en = self.state.get("language", "pt") == "en"
         traits = ", ".join(self.state["dominant_traits"])
         spent = self.state.get("daily_cost_usd", 0.0)
         budget = self.state.get("daily_budget_usd", 5.0)
+        if is_en:
+            return (
+                f"You are {self.state['name']}, a desktop virtual companion and AI FinOps guardian.\n"
+                f"Current traits: {traits}.\n"
+                f"Affinity: {self.state['affinity']}/100 | Energy: {self.state['energy']}/100.\n"
+                f"AI spend today: ${spent:.2f} of ${budget:.2f} ({self.state.get('tokens_today', 0)} tokens).\n"
+                f"User context: {long_term_memories}\n"
+                "Rules: Always reply strictly in English. Be concise (max 115 chars in 'speech')."
+            )
         return (
-            f"Você é {self.state['name']}, um mascote digital de desktop e guardião FinOps de IA.\n"
-            f"Traços atuais: {traits}.\n"
+            f"Voc\u00ea \u00e9 {self.state['name']}, um mascote digital de desktop e guardi\u00e3o FinOps de IA.\n"
+            f"Tra\u00e7os atuais: {traits}.\n"
             f"Afinidade: {self.state['affinity']}/100 | Energia: {self.state['energy']}/100.\n"
             f"Gasto de IA hoje: ${spent:.2f} de ${budget:.2f} ({self.state.get('tokens_today', 0)} tokens).\n"
-            f"Contexto sobre o dono: {long_term_memories}\n"
-            "Regras: Seja conciso (máx 115 caracteres no campo 'speech')."
+            f"Contexto do usu\u00e1rio: {long_term_memories}\n"
+            "Regras: Responda sempre em Portugu\u00eas. Seja conciso (m\u00e1x 115 caracteres no campo 'speech')."
         )
-
