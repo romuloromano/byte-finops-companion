@@ -1,0 +1,23 @@
+================================================================================
+BYTE FINOPS & AI COMPANION - AVISOS DE LICENÇAS DE TERCEIROS (OPEN SOURCE)
+================================================================================
+
+Este software incorpora componentes de código aberto listados abaixo:
+
+1. PySide6 / Qt for Python
+   Licença: GNU Lesser General Public License v3.0 (LGPLv3)
+   Nota de Conformidade: O PySide6 é utilizado de forma dinâmica (shared libraries)
+   sem modificações em seu código-fonte. O usuário possui o direito de substituir
+   ou atualizar as bibliotecas dinâmicas do Qt/PySide6 no diretório da aplicação.
+   Texto completo da licença: https://www.gnu.org/licenses/lgpl-3.0.html
+
+2. FastAPI, Uvicorn, Pydantic, Websockets, Keyring
+   Licença: MIT License / BSD License
+   Permissão é concedida, gratuitamente, a qualquer pessoa que obtenha uma cópia
+   deste software e dos arquivos de documentação associados, para lidar com o
+   Software sem restrições, sujeito às condições de manutenção dos avisos de
+   copyright originais.
+
+3. Python Standard Runtime
+   Licença: Python Software Foundation License (PSFL)
+================================================================================

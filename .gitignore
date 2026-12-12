@@ -1,0 +1,22 @@
+# Python & Ambientes
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Segredos, Estado Local e Logs
+.env
+byte_local.token
+pet_state.json
+*.log
+*.lnk
+
+# Empacotamento PyInstaller
+build/
+dist/
+*.spec
+
+# IDEs
+.vscode/
+.idea/
