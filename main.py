@@ -67,6 +67,9 @@ def enrich_stats(payload: PetDisplayPayload, env_data: dict) -> PetDisplayPayloa
 
 async def pet_lifecycle_loop():
     await asyncio.sleep(3)
+    last_spontaneous_speech = 0.0
+    speech_cooldown_seconds = 600
+
     while True:
         try:
             env_data = monitor.collect()
@@ -74,20 +77,34 @@ async def pet_lifecycle_loop():
             decay_info = personality.apply_time_decay(is_user_active=is_active)
             env_data.update(decay_info)
 
-            sys_prompt = personality.get_system_prompt(
-                long_term_memories="O dono desenvolve em Java e Python, estuda IA e controla custos de API."
+            now = asyncio.get_running_loop().time()
+            should_speak = is_active and (
+                last_spontaneous_speech == 0.0
+                or (now - last_spontaneous_speech) >= speech_cooldown_seconds
             )
 
-            payload: PetDisplayPayload = await asyncio.to_thread(
-                brain.think, sys_prompt, env_data
-            )
+            if should_speak:
+                ctx = env_data.get("activity_context", "uso_geral")
+                sys_prompt = personality.get_system_prompt(
+                    long_term_memories=f"Contexto atual de uso: {ctx}. O usuário acompanha custos de IA (FinOps) e ergonomia."
+                )
+                payload: PetDisplayPayload = await asyncio.to_thread(
+                    brain.think, sys_prompt, env_data
+                )
+                last_spontaneous_speech = now
+            else:
+                payload = PetDisplayPayload(
+                    emotion="sleeping" if not is_active else "idle",
+                    speech="",
+                    sound_cue="none",
+                )
+
             payload = enrich_stats(payload, env_data)
             await manager.broadcast(payload.model_dump_json())
         except Exception as e:
             print(f"[ERRO LOOP] {e}")
 
-        await asyncio.sleep(20)
-
+        await asyncio.sleep(30)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -315,12 +332,9 @@ async def websocket_endpoint(websocket: WebSocket):
                 await manager.broadcast(enrich_stats(reaction, env_data).model_dump_json())
 
             elif action == "ask_summary":
-                sys_prompt = personality.get_system_prompt("O dono pediu um resumo rápido do status atual.")
-                reply = await asyncio.to_thread(
-                    brain.reply_to_user,
-                    sys_prompt,
-                    "Me dê um resumo rápido do computador, tempo de trabalho e gasto de tokens hoje.",
-                    env_data
+                ctx = env_data.get("activity_context", "uso_geral")
+                sys_prompt = personality.get_system_prompt(
+                    f"Contexto atual: {ctx}. O usuário pediu um resumo rápido do status atual de FinOps e sistema."
                 )
                 await manager.broadcast(enrich_stats(reply, env_data).model_dump_json())
 
