@@ -1,3 +1,5 @@
+**[🇧🇷 Português](README.md)** | **[🇺🇸 English](README.en.md)**
+
 # Byte — Local-First AI FinOps & Productivity Companion
 
 **Byte** é um companheiro desktop leve e reativo (60 FPS) que monitora custos de Inteligência Artificial em tempo real, atua como proxy local compatível com o padrão OpenAI e acompanha sua ergonomia durante o trabalho — tudo sob arquitetura *privacy-first* (local).
@@ -7,7 +9,7 @@
 ## Principais Recursos
 
 * **Radar FinOps em Tempo Real:** Medidor visual de orçamento diário no visor, alertas de consumo (80% e 100%) e detecção imediata de chamadas caras (*spike detection*) com base em `pricing.json`.
-* **Proxy Local OpenAI-Compatible (`/v1/chat/completions`):** Conecte agentes externos (Python, LangChain, CrewAI, n8n, Continue.dev) apontando para `[http://127.0.0.1:8000/v1](http://127.0.0.1:8000/v1)` para contabilizar tokens e custos automaticamente.
+* **Proxy Local OpenAI-Compatible (`/v1/chat/completions`):** Conecte agentes externos (Python, LangChain, CrewAI, n8n, Continue.dev) apontando para `http://127.0.0.1:8000/v1` para contabilizar tokens e custos automaticamente.
 * **Cérebro IA Agnóstico (BYOK):** Suporte nativo a modelos locais via **Ollama** (sem custo de API) e provedores em nuvem (**OpenAI, Groq, DeepSeek, Google Gemini, OpenRouter**).
 * **Segurança & Conformidade LGPD por Design:**
   * Chaves de API armazenadas exclusivamente no *Windows Credential Manager* via `keyring` (nunca em texto plano).
@@ -34,4 +36,14 @@
    ```powershell
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1
+   ```
+
+2. **Instale as dependências:**
+   ```powershell
+   pip install -r requirements.txt
+   ```
+
+3. **Execute o Byte:**
+   ```powershell
+   python run_byte.pyw
    ```
