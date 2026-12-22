@@ -1,22 +1,19 @@
-# Python & Ambientes
+﻿__pycache__/
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
-__pycache__/
-*.py[cod]
-*$py.class
-
-# Segredos, Estado Local e Logs
 .env
+.vscode/
+.DS_Store
+Thumbs.db
+dist/
+build/
+*.spec
+*.db
+*.sqlite3
+*.log
+
+.idea/
 byte_local.token
 pet_state.json
-*.log
-*.lnk
-
-# Empacotamento PyInstaller
-build/
-dist/
-*.spec
-
-# IDEs
-.vscode/
-.idea/
